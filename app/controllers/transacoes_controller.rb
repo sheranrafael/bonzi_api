@@ -2,19 +2,15 @@ class TransacoesController < ApplicationController
   @@transacoes = []
   @@mutex = Mutex.new
 
-  # POST /transacao
   def create
     begin
-      # Ler e parsear o JSON
       json_data = JSON.parse(request.body.read)
       
-      # Validar campos obrigatórios
       unless json_data['valor'] && json_data['dataHora']
         Rails.logger.warn "Campos obrigatórios faltando: #{json_data}"
         return render status: :bad_request
       end
 
-      # Validar e converter tipos
       valor = json_data['valor'].to_f
       data_hora = DateTime.parse(json_data['dataHora']) rescue nil
       
@@ -23,7 +19,6 @@ class TransacoesController < ApplicationController
         return render status: :bad_request
       end
 
-      # Validar regras de negócio
       if valor < 0
         Rails.logger.warn "Valor negativo não permitido: #{valor}"
         return render status: :unprocessable_entity
@@ -34,7 +29,6 @@ class TransacoesController < ApplicationController
         return render status: :unprocessable_entity
       end
 
-      # Salvar transação
       @@mutex.synchronize do
         @@transacoes << {
           valor: valor,
@@ -51,7 +45,6 @@ class TransacoesController < ApplicationController
     end
   end
 
-  # DELETE /transacao
   def destroy
     @@mutex.synchronize do
       count = @@transacoes.size
