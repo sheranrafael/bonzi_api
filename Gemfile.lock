@@ -86,11 +86,6 @@ GEM
     drb (2.2.3)
     erb (5.0.2)
     erubi (1.13.1)
-    factory_bot (6.5.5)
-      activesupport (>= 6.1.0)
-    factory_bot_rails (6.5.1)
-      factory_bot (~> 6.5)
-      railties (>= 6.1.0)
     ffi (1.17.2-x64-mingw-ucrt)
     ffi (1.17.2-x86_64-linux-gnu)
     globalid (1.2.1)
@@ -229,7 +224,6 @@ PLATFORMS
 
 DEPENDENCIES
   bootsnap
-  factory_bot_rails
   listen (~> 3.3)
   puma (~> 7.0.3)
   rack-cors

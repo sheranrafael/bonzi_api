@@ -1,57 +1,39 @@
 class TransacoesController < ApplicationController
-  @@transacoes = []
-  @@mutex = Mutex.new
-
   def create
-    begin
-      json_data = JSON.parse(request.body.read)
-      
-      unless json_data['valor'] && json_data['dataHora']
-        Rails.logger.warn "Campos obrigatórios faltando: #{json_data}"
-        return render status: :bad_request
-      end
+    transaction = transaction_params
+    return head :bad_request unless transaction
+    return head :unprocessable_entity if transaction[:valor].negative?
+    return head :unprocessable_entity if transaction[:data_hora].future?
 
-      valor = json_data['valor'].to_f
-      data_hora = DateTime.parse(json_data['dataHora']) rescue nil
-      
-      unless data_hora
-        Rails.logger.warn "Data/Hora inválida: #{json_data['dataHora']}"
-        return render status: :bad_request
-      end
+    TransactionStore.add(**transaction)
 
-      if valor < 0
-        Rails.logger.warn "Valor negativo não permitido: #{valor}"
-        return render status: :unprocessable_entity
-      end
-
-      if data_hora > DateTime.now
-        Rails.logger.warn "Data futura não permitida: #{data_hora}"
-        return render status: :unprocessable_entity
-      end
-
-      @@mutex.synchronize do
-        @@transacoes << {
-          valor: valor,
-          dataHora: data_hora
-        }
-        Rails.logger.info "Transação salva: valor=#{valor}, data=#{data_hora}"
-      end
-
-      render status: :created
-
-    rescue JSON::ParserError
-      Rails.logger.error "JSON inválido recebido"
-      render status: :bad_request
-    end
+    head :created
   end
 
   def destroy
-    @@mutex.synchronize do
-      count = @@transacoes.size
-      @@transacoes.clear
-      Rails.logger.info "Todas as #{count} transações foram removidas"
-    end
-    
-    render status: :ok
+    TransactionStore.clear
+
+    head :ok
+  end
+
+  private
+
+  def transaction_params
+    payload = JSON.parse(request.body.read)
+    return unless payload.is_a?(Hash)
+    return unless payload.key?("valor") && payload.key?("dataHora")
+
+    {
+      valor: parse_value(payload["valor"]),
+      data_hora: Time.iso8601(payload["dataHora"].to_s)
+    }
+  rescue JSON::ParserError, ArgumentError, TypeError
+    nil
+  end
+
+  def parse_value(value)
+    return value.to_f if value.is_a?(Numeric)
+
+    Float(value)
   end
 end
